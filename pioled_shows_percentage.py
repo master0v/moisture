@@ -3,18 +3,28 @@ import time, busio, board, sys
 from PIL import Image, ImageDraw, ImageFont
 import adafruit_ssd1306
 from adafruit_bus_device.i2c_device import I2CDevice
+import RPi.GPIO as GPIO
 
 # ── Settings ────────────────────────────────────────────────────────────────
 MCP3424_ADDR = 0x6A
 RES_BITS     = 16
 PGA_GAIN     = 1
 
-CH      = 0                # 0 → “channel 1” on the chip
+CH      = 0                # 0 → "channel 1" on the chip
 V_FULL  = 0.980            # 100 %
 V_EMPTY = 2.018            #   0 %
 SPAN_INV = 100.0 / (V_EMPTY - V_FULL)
 
 DEBUG = True               # set False to silence console spam
+
+LED_PIN = 16
+LOW_PCT = 6.0
+
+# ── GPIO ─────────────────────────────────────────────────────────────────────
+GPIO.setmode(GPIO.BCM)
+GPIO.setwarnings(False)
+GPIO.setup(LED_PIN, GPIO.OUT)
+GPIO.output(LED_PIN, GPIO.LOW)
 
 # ── I²C / Devices ───────────────────────────────────────────────────────────
 i2c  = busio.I2C(board.SCL, board.SDA)
@@ -93,9 +103,12 @@ try:
             if DEBUG:
                 print(f"[{time.strftime('%H:%M:%S')}]  V = {v:6.4f} V → {pct:5.1f} %", file=sys.stderr)
             render_pct(pct)
+            GPIO.output(LED_PIN, GPIO.HIGH if pct < LOW_PCT else GPIO.LOW)
 
         start_conversion(CH)        # trigger next one-shot conversion
-        time.sleep(0.05)            # modest display refresh rate
+        time.sleep(1)            # modest display refresh rate 0.05
 except KeyboardInterrupt:
     disp.fill(0); disp.show()
+    GPIO.output(LED_PIN, GPIO.LOW)
+    GPIO.cleanup()
     print("\nStopped by user.", file=sys.stderr)
